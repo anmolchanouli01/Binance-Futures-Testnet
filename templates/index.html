@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Binance Futures Testnet — Trading Bot</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0e11;
+      --surface:   #161a1f;
+      --border:    #2b2f36;
+      --accent:    #f0b90b;
+      --green:     #03a66d;
+      --red:       #cf304a;
+      --text:      #eaecef;
+      --muted:     #848e9c;
+      --radius:    10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    header .logo {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header .badge {
+      margin-left: auto;
+      background: #1c2a1a;
+      color: var(--green);
+      border: 1px solid var(--green);
+      border-radius: 20px;
+      font-size: 0.72rem;
+      padding: 3px 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    @media (max-width: 680px) { .layout { grid-template-columns: 1fr; } }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title span { font-size: 1rem; }
+
+    /* ── Wallet ── */
+    .wallet-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wallet-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--bg);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .wallet-asset { font-weight: 600; font-size: 0.95rem; }
+    .wallet-amounts { text-align: right; }
+    .wallet-balance { font-size: 0.95rem; font-weight: 600; color: var(--accent); }
+    .wallet-avail   { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .refresh-btn {
+      width: 100%;
+      margin-top: 14px;
+      padding: 9px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .wallet-empty {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    /* ── Form ── */
+    .form-group { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+    select option { background: var(--surface); }
+
+    /* Side toggle */
+    .side-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .side-btn {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .side-btn.buy.active  { background: #0d2117; border-color: var(--green); color: var(--green); }
+    .side-btn.sell.active { background: #200d10; border-color: var(--red);   color: var(--red);   }
+    .side-btn:not(.active):hover { border-color: var(--muted); color: var(--text); }
+
+    /* Conditional fields */
+    .price-field, .stop-field { display: none; }
+    .price-field.visible, .stop-field.visible { display: block; }
+
+    /* Submit */
+    .submit-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      margin-top: 4px;
+      letter-spacing: 0.3px;
+    }
+    .submit-btn:hover   { opacity: 0.88; }
+    .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .submit-btn.buy  { background: var(--green); color: #fff; }
+    .submit-btn.sell { background: var(--red);   color: #fff; }
+
+    /* ── Result panel ── */
+    .result-panel {
+      max-width: 960px;
+      margin: 20px auto 0;
+    }
+    .result-box {
+      display: none;
+      padding: 18px 22px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .result-box.visible { display: block; }
+    .result-box.success { border-color: var(--green); }
+    .result-box.error   { border-color: var(--red);   }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+    }
+    .result-header.success { color: var(--green); }
+    .result-header.error   { color: var(--red);   }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .result-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .result-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .result-value { font-size: 0.95rem; font-weight: 600; margin-top: 3px; }
+    .result-value.filled { color: var(--green); }
+    .result-value.new    { color: var(--accent); }
+
+    .error-msg { color: var(--red); font-size: 0.88rem; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Loading skeleton */
+    .skeleton {
+      height: 52px;
+      background: linear-gradient(90deg, var(--border) 25%, #333 50%, var(--border) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      border-radius: 8px;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">₿</div>
+  <h1>Binance Futures Trading Bot</h1>
+  <span class="badge">● TESTNET</span>
+</header>
+
+<div class="layout">
+
+  <!-- Wallet Balance -->
+  <div class="card">
+    <div class="card-title"><span>💰</span> Wallet Balance</div>
+    <div class="wallet-grid" id="walletGrid">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+    <button class="refresh-btn" onclick="loadBalance()">↻ Refresh Balance</button>
+  </div>
+
+  <!-- Order Form -->
+  <div class="card">
+    <div class="card-title"><span>📋</span> Place Order</div>
+
+    <!-- Symbol -->
+    <div class="form-group">
+      <label>Symbol</label>
+      <input type="text" id="symbol" placeholder="e.g. BTCUSDT" value="BTCUSDT" />
+    </div>
+
+    <!-- Side toggle -->
+    <div class="form-group">
+      <label>Side</label>
+      <div class="side-toggle">
+        <div class="side-btn buy active" id="buyBtn"  onclick="setSide('BUY')">BUY</div>
+        <div class="side-btn sell"       id="sellBtn" onclick="setSide('SELL')">SELL</div>
+      </div>
+    </div>
+
+    <!-- Order Type -->
+    <div class="form-group">
+      <label>Order Type</label>
+      <select id="orderType" onchange="onTypeChange()">
+        <option value="MARKET">MARKET</option>
+        <option value="LIMIT">LIMIT</option>
+        <option value="STOP_MARKET">STOP_MARKET</option>
+      </select>
+    </div>
+
+    <!-- Quantity -->
+    <div class="form-group">
+      <label>Quantity</label>
+      <input type="number" id="quantity" placeholder="e.g. 0.01" step="0.001" min="0.001" />
+    </div>
+
+    <!-- Price (LIMIT only) -->
+    <div class="form-group price-field" id="priceField">
+      <label>Limit Price (USDT)</label>
+      <input type="number" id="price" placeholder="e.g. 105000" step="0.01" />
+    </div>
+
+    <!-- Stop Price (STOP_MARKET only) -->
+    <div class="form-group stop-field" id="stopField">
+      <label>Stop Price (USDT)</label>
+      <input type="number" id="stopPrice" placeholder="e.g. 90000" step="0.01" />
+    </div>
+
+    <!-- Submit -->
+    <button class="submit-btn buy" id="submitBtn" onclick="placeOrder()">
+      Place BUY Order
+    </button>
+  </div>
+
+</div>
+
+<!-- Result Panel -->
+<div class="result-panel">
+  <div class="result-box" id="resultBox">
+    <div class="result-header" id="resultHeader"></div>
+    <div id="resultContent"></div>
+  </div>
+</div>
+
+
+<script>
+  let currentSide = 'BUY';
+
+  // ── Load balance on page load ──
+  async function loadBalance() {
+    const grid = document.getElementById('walletGrid');
+    grid.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+    try {
+      const res  = await fetch('/api/balance');
+      const data = await res.json();
+      if (data.success && data.balances.length > 0) {
+        grid.innerHTML = data.balances.map(b => `
+          <div class="wallet-row">
+            <span class="wallet-asset">${b.asset}</span>
+            <div class="wallet-amounts">
+              <div class="wallet-balance">${b.balance.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 4})}</div>
+              <div class="wallet-avail">Available: ${b.available.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 4})}</div>
+            </div>
+          </div>`).join('');
+      } else {
+        grid.innerHTML = '<div class="wallet-empty">No funded assets found.<br>Claim funds at testnet.binancefuture.com</div>';
+      }
+    } catch (e) {
+      grid.innerHTML = '<div class="wallet-empty" style="color:var(--red)">Failed to fetch balance.</div>';
+    }
+  }
+
+  // ── Side toggle ──
+  function setSide(side) {
+    currentSide = side;
+    document.getElementById('buyBtn').classList.toggle('active', side === 'BUY');
+    document.getElementById('sellBtn').classList.toggle('active', side === 'SELL');
+    const btn = document.getElementById('submitBtn');
+    btn.className = `submit-btn ${side.toLowerCase()}`;
+    btn.textContent = `Place ${side} Order`;
+  }
+
+  // ── Show/hide conditional fields ──
+  function onTypeChange() {
+    const type = document.getElementById('orderType').value;
+    document.getElementById('priceField').classList.toggle('visible', type === 'LIMIT');
+    document.getElementById('stopField').classList.toggle('visible',  type === 'STOP_MARKET');
+  }
+
+  // ── Place order ──
+  async function placeOrder() {
+    const btn = document.getElementById('submitBtn');
+    const resultBox = document.getElementById('resultBox');
+
+    const payload = {
+      symbol:     document.getElementById('symbol').value.trim().toUpperCase(),
+      side:       currentSide,
+      order_type: document.getElementById('orderType').value,
+      quantity:   document.getElementById('quantity').value,
+      price:      document.getElementById('price').value      || null,
+      stop_price: document.getElementById('stopPrice').value  || null,
+    };
+
+    // Basic client-side check
+    if (!payload.symbol || !payload.quantity) {
+      showError('Symbol and Quantity are required.');
+      return;
+    }
+
+    // Loading state
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span>Placing Order...`;
+    resultBox.classList.remove('visible', 'success', 'error');
+
+    try {
+      const res  = await fetch('/api/order', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        showSuccess(data);
+        loadBalance(); // refresh balance after order
+      } else {
+        showError(data.error);
+      }
+    } catch (e) {
+      showError('Network error — could not reach the server.');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `Place ${currentSide} Order`;
+    }
+  }
+
+  function showSuccess(d) {
+    const box     = document.getElementById('resultBox');
+    const header  = document.getElementById('resultHeader');
+    const content = document.getElementById('resultContent');
+
+    box.className     = 'result-box visible success';
+    header.className  = 'result-header success';
+    header.innerHTML  = '✅ Order Placed Successfully';
+
+    const statusClass = d.status === 'FILLED' ? 'filled' : 'new';
+
+    content.innerHTML = `
+      <div class="result-grid">
+        <div class="result-item"><div class="result-label">Order ID</div>    <div class="result-value">${d.order_id}</div></div>
+        <div class="result-item"><div class="result-label">Symbol</div>      <div class="result-value">${d.symbol}</div></div>
+        <div class="result-item"><div class="result-label">Side</div>        <div class="result-value">${d.side}</div></div>
+        <div class="result-item"><div class="result-label">Type</div>        <div class="result-value">${d.type}</div></div>
+        <div class="result-item"><div class="result-label">Status</div>      <div class="result-value ${statusClass}">${d.status}</div></div>
+        <div class="result-item"><div class="result-label">Orig Qty</div>    <div class="result-value">${d.orig_qty}</div></div>
+        <div class="result-item"><div class="result-label">Executed Qty</div><div class="result-value">${d.executed_qty}</div></div>
+        <div class="result-item"><div class="result-label">Avg Price</div>   <div class="result-value">${d.avg_price}</div></div>
+      </div>`;
+  }
+
+  function showError(msg) {
+    const box     = document.getElementById('resultBox');
+    const header  = document.getElementById('resultHeader');
+    const content = document.getElementById('resultContent');
+    box.className    = 'result-box visible error';
+    header.className = 'result-header error';
+    header.innerHTML = '❌ Order Failed';
+    content.innerHTML = `<div class="error-msg">${msg}</div>`;
+  }
+
+  // Init
+  loadBalance();
+</script>
+</body>
+</html>
